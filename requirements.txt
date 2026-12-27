@@ -1,0 +1,39 @@
+# data and notebooks
+pandas
+numpy
+ipykernel
+matplotlib
+
+# machine learning
+scikit-learn
+
+# route optimization
+ortools
+
+# database
+sqlalchemy
+psycopg2-binary
+
+# config and secrets
+python-dotenv
+
+# chatbot, RAG and agents
+sentence-transformers
+langchain
+langchain-google-genai
+langchain-ollama
+
+# API and app
+fastapi
+uvicorn
+python-multipart
+requests
+streamlit
+plotly
+
+# computer vision
+ultralytics
+pillow
+
+# AWS
+boto3
