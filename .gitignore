@@ -1,0 +1,14 @@
+.env
+__pycache__/
+*.pkl
+yolo/images/
+yolo/dataset/
+yolo/dataset_det/
+yolo/runs/
+yolo/labels_all/
+yolo/unsure/
+yolo/*.pt
+uploads/
+.venv/
+*.pem
+*.log
