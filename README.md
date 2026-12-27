@@ -159,12 +159,6 @@ The right tool (such as FAQ search or product search) is picked by Gemini, and t
 - Traffic data is cleaned and stored, but it is not used in route planning.
 - Predictive maintenance is built for drones only.
 
-## Future work
-
-- Email alerts for shipment status changes using AWS Lambda.
-- Use of traffic data in route planning.
-- API endpoints for route planning, order tracking and product recommendation.
-
 ## Documentation
 
 The system design is described in [docs/architecture.md](docs/architecture.md).
