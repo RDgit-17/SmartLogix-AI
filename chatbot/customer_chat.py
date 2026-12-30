@@ -1,4 +1,7 @@
 import re
+import os
+import json
+import boto3
 import pandas as pd
 from sqlalchemy import text
 from langchain_core.tools import tool
@@ -66,6 +69,18 @@ def check_refund(order_id, customer_id):
         return "Order " + order_id + " is " + status + ", so you can request a refund. Do you want to submit a refund request?", True
     return "Order " + order_id + " is " + status + ". Refunds can be requested after the order is delivered, returned or cancelled.", False
 
+def notify(order_id, status):
+    # asks the AWS Lambda function to send an email; the app never stops if this fails
+    try:
+        name = os.getenv("LAMBDA_NAME")
+        if not name:
+            return
+        client = boto3.client("lambda", region_name=os.getenv("AWS_REGION"))
+        client.invoke(FunctionName=name, InvocationType="Event",
+                      Payload=json.dumps({"order_id": order_id, "status": status}))
+    except Exception:
+        pass
+
 
 def run_action(pending, customer_id):
     order_id = pending["order_id"]
@@ -76,12 +91,14 @@ def run_action(pending, customer_id):
                                         {"o": order_id, "c": customer_id})
         if result.rowcount == 0:
             return "Order " + order_id + " could not be cancelled because its status has changed."
+        notify(order_id, "Cancelled")
         return "Order " + order_id + " has been cancelled."
 
     with chatbot.engine.begin() as connection:
         row = connection.execute(text("""INSERT INTO refund_requests (order_id, customer_id, reason)
                                          VALUES (:o, :c, :r) RETURNING refund_id"""),
                                  {"o": order_id, "c": customer_id, "r": pending["reason"]}).fetchone()
+    notify(order_id, "Refund requested")    
     return "Refund request number " + str(row[0]) + " has been submitted for order " + order_id + ". Its status is Requested."
 
 
@@ -161,6 +178,33 @@ def fallback_answer(question, customer_id):
         return list_my_orders(customer_id)
     return chatbot.search_faq(question)
 
+def product_fallback(question):
+    # answers product questions straight from the database when the AI model refuses
+    q = question.lower()
+    found = re.search(r"\d[\d,]*", question)
+    max_price = float(found.group(0).replace(",", "")) if found else 1000000
+
+    subs = {"Headphones": ["headphone", "earphone"], "Smartwatch": ["watch"], "Laptop": ["laptop"],
+            "Tablet": ["tablet"], "Smartphone": ["phone", "mobile"]}
+    for sub, words in subs.items():
+        if any(w in q for w in words):
+            p = read("""SELECT product_name, ROUND(price_amount) AS price_rs, avg_rating FROM product_catalog
+                        WHERE sub_category = :s AND price_amount <= :m AND stock_qty > 0 AND avg_rating IS NOT NULL
+                        ORDER BY avg_rating DESC LIMIT 3""", {"s": sub, "m": max_price})
+            if len(p) == 0:
+                return "No " + sub.lower() + " found under Rs " + str(int(max_price))
+            lines = []
+            for _, r in p.iterrows():
+                lines.append(r["product_name"] + " | price: Rs " + str(int(r["price_rs"])) + " | rating: " + str(r["avg_rating"]))
+            return "Top rated " + sub.lower() + " under Rs " + str(int(max_price)) + ":  \n" + "  \n".join(lines)
+
+        categories = {"electronics": ["electronic"], "apparel": ["apparel", "cloth", "shirt"], "furniture": ["furniture"],
+                  "groceries": ["grocer"], "industrial": ["industrial"], "pharma": ["pharma", "medicine"],
+                  "books": ["book"], "home appliance": ["appliance"]}
+    for category, words in categories.items():
+        if any(w in q for w in words):
+            return chatbot.recommend_products(category, max_price).replace("\n", "  \n")
+    return None
 
 # ---------------------------------------------------------------
 # 4. The one function the page calls
@@ -188,11 +232,19 @@ def answer_customer(question, customer_id):
         return list_my_orders(customer_id), None
 
     try:
+        if any(w in q for w in ["recommend", "best ", "cheapest", "under "]):
+            product_answer = product_fallback(question)
+        if product_answer is not None:
+            return product_answer, None
         answer = ask_agents(question, customer_id)
     except Exception:
         return "(The assistant is busy, so here is the information directly.)\n" + fallback_answer(question, customer_id), None
 
-    # the small model sometimes refuses a question that is clearly about orders: answer it from the database instead
-    if "I can only help" in answer and looks_like_order_question(question):
-        return fallback_answer(question, customer_id), None
+        # the small model sometimes refuses a question that is clearly on topic: answer it from the database instead
+    if "I can only help" in answer:
+        product_answer = product_fallback(question)
+        if product_answer is not None:
+            return product_answer, None
+        if looks_like_order_question(question):
+            return fallback_answer(question, customer_id), None
     return answer, None

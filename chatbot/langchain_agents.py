@@ -114,7 +114,10 @@ def build_agents():
     agents["recommendation"] = create_agent(
         llm,
         tools=[product_info, compare_products, review_summary, recommend_products],
-        system_prompt="You are the Product Recommendation Agent of SmartLogix. "
+        system_prompt='''The catalog categories are Electronics (smartphones, mobile phones, headphones, tablets, smartwatches, laptops), Apparel, 
+                        Furniture, Groceries, Industrial, Pharma, Books and Home Appliance. Any question about recommending, comparing or buying these items is on topic, and 
+                        a mobile phone means a smartphone, so call recommend_products with the category. Prices are in rupees. 
+                        Only if the question is clearly not about products, such as sports or news, reply only: 'I can only help with SmartLogix topics.'''
                       "If the question is not about products, prices or reviews, reply only: 'I can only help with SmartLogix topics.' "
                       "Otherwise always call a tool first. Quote product names, prices and ratings exactly as the tool returns them. "
                       "Never add facts that are not in the tool result. Keep the answer short.")
