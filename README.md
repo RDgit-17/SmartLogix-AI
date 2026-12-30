@@ -9,7 +9,7 @@ This logistics project is a single web app. The data is cleaned and stored in a 
 
 The demo uses HTTP only. If Chrome says "This site doesn't support a secure connection", click **Continue to site**.
 
-- Customer login: customer ID `PUT-A-REAL-CUSTOMER-ID-HERE`
+- Customer login: customer ID `CUST-02097`
 - Company login: shared separately with the evaluator.
 
 The chatbot uses Gemini, so a reply can take 10 to 25 seconds.
